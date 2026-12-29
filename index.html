@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Predict and plan enderman, blaze and wither skeleton drops in Minecraft Java.">
+  <title>mob-drop</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1>mob-drop</h1>
+      <div class="mobs" role="tablist" aria-label="Mob">
+        <button type="button" id="tab-enderman" role="tab" aria-selected="true" aria-controls="panel-enderman">Enderman</button>
+        <button type="button" id="tab-blaze" role="tab" aria-selected="false" aria-controls="panel-blaze" tabindex="-1">Blaze</button>
+        <button type="button" id="tab-wither" role="tab" aria-selected="false" aria-controls="panel-wither" tabindex="-1">Wither skeleton</button>
+      </div>
+      <div class="world">
+        <button type="button" id="world-clear" hidden>Remove file</button>
+        <label class="file">Load world file
+          <input id="world-file" type="file" accept=".dat" aria-describedby="world-status world-error">
+        </label>
+      </div>
+    </header>
+    <p class="notice" id="world-status" role="status"></p>
+    <p class="error" id="world-error" role="alert" hidden></p>
+
+    <div class="panel" id="panel-enderman" role="tabpanel" aria-labelledby="tab-enderman">
+      <div class="side">
+        <div class="card">
+        <form id="inputs-form" class="inputs" novalidate>
+          <div class="field wide">
+            <label for="seed">seed</label>
+            <input id="seed" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="" aria-describedby="inputs-error">
+          </div>
+          <div class="field">
+            <label for="looting">Looting</label>
+            <select id="looting"><option value="0" selected>None</option><option value="1">I</option><option value="2">II</option><option value="3">III</option></select>
+          </div>
+          <div class="field">
+            <label for="target">target pearls</label>
+            <input id="target" type="text" inputmode="numeric" autocomplete="off" value="16">
+          </div>
+          <div class="field">
+            <label for="past-without-looting">past no Looting kills</label>
+            <input id="past-without-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="past-with-looting">past Looting kills</label>
+            <input id="past-with-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="kills-to-show">kills to show</label>
+            <input id="kills-to-show" type="text" inputmode="numeric" autocomplete="off" value="20">
+          </div>
+        </form>
+        <p class="muted origin" id="origin"></p>
+        <p class="error" id="inputs-error" role="alert" hidden></p>
+        </div>
+        <details class="help">
+          <summary>Help</summary>
+          <ul>
+            <li>Needs Java Edition 1.20 or newer (not the early 1.20 pre-releases).</li>
+            <li>Every enderman death in the world uses up part of the list, even if you did not kill it.</li>
+            <li>Instead of counting, you can load the world file. Save and quit, then pick <code>data/minecraft/random_sequences.dat</code> in the world folder (<code>data/random_sequences.dat</code> in older versions). It stays on your device.</li>
+            <li>After loading a file or finding your position, only count kills made since then.</li>
+            <li>To start the list again, run <code>/random reset minecraft:entities/enderman</code>.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="card">
+        <div class="tools" role="tablist" aria-label="Tools" data-tools="enderman">
+          <button type="button" role="tab" id="enderman-tool-drops" aria-controls="enderman-pane-drops" data-tool="drops">Drops</button>
+          <button type="button" role="tab" id="enderman-tool-plan" aria-controls="enderman-pane-plan" data-tool="plan">Plan</button>
+          <button type="button" role="tab" id="enderman-tool-find" aria-controls="enderman-pane-find" data-tool="find">Find position</button>
+        </div>
+        <section class="pane" id="enderman-pane-drops" role="tabpanel" aria-labelledby="enderman-tool-drops">
+          <p class="intro">Every world has a fixed list of enderman drops, set by its seed. Enter the seed and how many have already died to see what the next ones will drop.</p>
+          
+          <div class="pane-head">
+            <p id="table-summary"></p>
+            <span class="muted" id="table-status" role="status"></span>
+          </div>
+          <div class="table-wrap" id="table-wrap" hidden>
+            <table>
+              <thead><tr><th scope="col">Kill</th><th scope="col" class="num">Pearls</th><th scope="col" class="num">Total</th></tr></thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="table-empty">Enter a seed or load a world file.</p>
+        </section>
+        <section class="pane" id="enderman-pane-plan" role="tabpanel" aria-labelledby="enderman-tool-plan" hidden>
+          <p class="intro">Looting uses up the list faster, so switching weapons at the right moment skips bad drops. This finds the fewest kills to get the pearls you want.</p>
+          <div id="enderman-planner"></div></section>
+        <section class="pane" id="enderman-pane-find" role="tabpanel" aria-labelledby="enderman-tool-find" hidden>
+          <p class="intro">if you don't know where you are in the sequence (example: trying the tool in an already existing world), kill some of the mob you chose and tap the drops. this will let the tool find where you are to pick it up from there.</p>
+          <div id="enderman-finder"></div></section>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-blaze" role="tabpanel" aria-labelledby="tab-blaze" hidden>
+      <div class="side">
+        <div class="card">
+        <form id="blaze-inputs-form" class="inputs" novalidate>
+          <div class="field wide">
+            <label for="blaze-seed">World seed</label>
+            <input id="blaze-seed" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="" aria-describedby="blaze-inputs-error">
+          </div>
+          <div class="field">
+            <label for="blaze-looting">Looting</label>
+            <select id="blaze-looting"><option value="0" selected>None</option><option value="1">I</option><option value="2">II</option><option value="3">III</option></select>
+          </div>
+          <div class="field">
+            <label for="blaze-target">Rods wanted</label>
+            <input id="blaze-target" type="text" inputmode="numeric" autocomplete="off" value="16">
+          </div>
+          <div class="field">
+            <label for="blaze-past-without-looting">Past no Looting kills</label>
+            <input id="blaze-past-without-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="blaze-past-with-looting">Past Looting kills</label>
+            <input id="blaze-past-with-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="blaze-kills-to-show">Kills to show</label>
+            <input id="blaze-kills-to-show" type="text" inputmode="numeric" autocomplete="off" value="20">
+          </div>
+        </form>
+        <p class="muted origin" id="blaze-origin"></p>
+        <p class="error" id="blaze-inputs-error" role="alert" hidden></p>
+        </div>
+        <details class="help">
+          <summary>Help</summary>
+          <ul>
+            <li>Needs Java Edition 1.20 or newer (not the early 1.20 pre-releases).</li>
+            <li>Only blazes you killed count.</li>
+            <li>Instead of counting, you can load the world file. Save and quit, then pick <code>data/minecraft/random_sequences.dat</code> in the world folder (<code>data/random_sequences.dat</code> in older versions). It stays on your device.</li>
+            <li>After loading a file or finding your position, only count kills made since then.</li>
+            <li>To start the list again, run <code>/random reset minecraft:entities/blaze</code>.</li>
+            <li>Blazes follow the game's own loot table, but have not been tested in game yet.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="card">
+        <div class="tools" role="tablist" aria-label="Tools" data-tools="blaze">
+          <button type="button" role="tab" id="blaze-tool-drops" aria-controls="blaze-pane-drops" data-tool="drops">Drops</button>
+          <button type="button" role="tab" id="blaze-tool-plan" aria-controls="blaze-pane-plan" data-tool="plan">Plan</button>
+          <button type="button" role="tab" id="blaze-tool-find" aria-controls="blaze-pane-find" data-tool="find">Find position</button>
+        </div>
+        <section class="pane" id="blaze-pane-drops" role="tabpanel" aria-labelledby="blaze-tool-drops">
+          <p class="intro">Every world has a fixed list of blaze drops, set by its seed. Enter the seed and how many you have already killed to see what the next ones will drop.</p>
+          
+          <div class="pane-head">
+            <p id="blaze-table-summary"></p>
+            <span class="muted" id="blaze-table-status" role="status"></span>
+          </div>
+          <div class="table-wrap" id="blaze-table-wrap" hidden>
+            <table>
+              <thead><tr><th scope="col">Kill</th><th scope="col" class="num">Rods</th><th scope="col" class="num">Total</th></tr></thead>
+              <tbody id="blaze-table-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="blaze-table-empty">Enter a seed or load a world file.</p>
+        </section>
+        <section class="pane" id="blaze-pane-plan" role="tabpanel" aria-labelledby="blaze-tool-plan" hidden>
+          <p class="intro">Looting uses up the list faster, so switching weapons at the right moment skips bad drops. This finds the fewest kills to get the rods you want.</p>
+          <div id="blaze-planner"></div></section>
+        <section class="pane" id="blaze-pane-find" role="tabpanel" aria-labelledby="blaze-tool-find" hidden>
+          <p class="intro">if you don't know where you are in the sequence (example: trying the tool in an already existing world), kill some of the mob you chose and tap the drops. this will let the tool find where you are to pick it up from there</p>
+          <div id="blaze-finder"></div></section>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-wither" role="tabpanel" aria-labelledby="tab-wither" hidden>
+      <div class="side">
+        <div class="card">
+        <form id="wither-inputs-form" class="inputs" novalidate>
+          <div class="field wide">
+            <label for="wither-seed">World seed</label>
+            <input id="wither-seed" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="" aria-describedby="wither-inputs-error">
+          </div>
+          <div class="field">
+            <label for="wither-looting">Looting</label>
+            <select id="wither-looting"><option value="0">None</option><option value="1">I</option><option value="2">II</option><option value="3" selected>III</option></select>
+          </div>
+          <div class="field">
+            <label for="wither-target">Skulls wanted</label>
+            <input id="wither-target" type="text" inputmode="numeric" autocomplete="off" value="3">
+          </div>
+          <div class="field">
+            <label for="wither-past-without-looting">Past no Looting kills</label>
+            <input id="wither-past-without-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="wither-past-with-looting">Past Looting kills</label>
+            <input id="wither-past-with-looting" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="wither-past-non-player">Past other deaths</label>
+            <input id="wither-past-non-player" type="text" inputmode="numeric" autocomplete="off" value="0">
+          </div>
+          <div class="field">
+            <label for="wither-kills-to-show">Kills to show</label>
+            <input id="wither-kills-to-show" type="text" inputmode="numeric" autocomplete="off" value="20">
+          </div>
+        </form>
+        <p class="muted origin" id="wither-origin"></p>
+        <p class="error" id="wither-inputs-error" role="alert" hidden></p>
+        </div>
+        <details class="help">
+          <summary>Help</summary>
+          <ul>
+            <li>Needs Java Edition 1.20 or newer (not the early 1.20 pre-releases).</li>
+            <li>Every wither skeleton death in the world uses up part of the list, so count the ones you did not kill as past other deaths.</li>
+            <li>Instead of counting, you can load the world file. Save and quit, then pick <code>data/minecraft/random_sequences.dat</code> in the world folder (<code>data/random_sequences.dat</code> in older versions). It stays on your device.</li>
+            <li>After loading a file or finding your position, only count kills made since then.</li>
+            <li>To start the list again, run <code>/random reset minecraft:entities/wither_skeleton</code>.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="card">
+        <div class="tools" role="tablist" aria-label="Tools" data-tools="wither">
+          <button type="button" role="tab" id="wither-tool-drops" aria-controls="wither-pane-drops" data-tool="drops">Drops</button>
+          <button type="button" role="tab" id="wither-tool-plan" aria-controls="wither-pane-plan" data-tool="plan">Plan</button>
+          <button type="button" role="tab" id="wither-tool-find" aria-controls="wither-pane-find" data-tool="find">Find position</button>
+        </div>
+        <section class="pane" id="wither-pane-drops" role="tabpanel" aria-labelledby="wither-tool-drops">
+          <p class="intro">Every world has a fixed list of wither skeleton drops, set by its seed. Enter the seed and how many have already died to see what the next ones will drop.</p>
+          
+          <div class="pane-head">
+            <p id="wither-table-summary"></p>
+            <span class="muted" id="wither-table-status" role="status"></span>
+          </div>
+          <div class="table-wrap" id="wither-table-wrap" hidden>
+            <table>
+              <thead><tr><th scope="col">Kill</th><th scope="col" class="num">Coal</th><th scope="col" class="num">Bones</th><th scope="col" class="num">Skull</th><th scope="col" class="num">Total skulls</th></tr></thead>
+              <tbody id="wither-table-body"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="wither-table-empty">Enter a seed or load a world file.</p>
+        </section>
+        <section class="pane" id="wither-pane-plan" role="tabpanel" aria-labelledby="wither-tool-plan" hidden>
+          <p class="intro">Looting uses up the list faster, so switching weapons at the right moment skips bad drops. This finds the fewest kills to get the skulls you want.</p>
+          <div id="wither-planner"></div></section>
+        <section class="pane" id="wither-pane-find" role="tabpanel" aria-labelledby="wither-tool-find" hidden>
+          <p class="intro">if you don't know where you are in the sequence (example: trying the tool in an already existing world), kill some of the mob you chose and tap the drops. this will let the tool find where you are to pick it up from there</p>
+          <div id="wither-finder"></div></section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Both templates are copied into every mob tab by app.js, which prefixes every id. -->
+  <template id="planner-template">
+    <form class="row" data-id="form" novalidate>
+      <button type="submit" class="primary" data-id="go">Plan route</button>
+    </form>
+    <div class="planner-option" data-id="option" hidden>
+      <label><input type="checkbox" data-id="non-player"> Allow deaths not by you <span class="muted">(not tested in game yet)</span></label>
+    </div>
+    <p class="error" data-id="error" role="alert" hidden></p>
+    <div class="progress" data-id="progress" hidden>
+      <span>Planning…</span>
+      <progress data-id="bar" max="1" value="0" aria-label="Route planner progress"></progress>
+      <button type="button" data-id="cancel">Cancel</button>
+    </div>
+    <p class="result" data-id="result" role="status"></p>
+    <p data-id="segments"></p>
+    <div class="table-wrap" data-id="wrap" hidden>
+      <table>
+        <thead><tr data-id="head"></tr></thead>
+        <tbody data-id="rows"></tbody>
+      </table>
+    </div>
+    <p class="muted" data-id="note" hidden>If a drop differs from the table, stop and find your position again.</p>
+  </template>
+
+  <template id="finder-template">
+    <div class="finder-entry">
+      <div class="field">
+        <label data-for="weapon">Weapon</label>
+        <select data-id="weapon">
+          <option value="0">No Looting</option>
+          <option value="1">Looting I</option>
+          <option value="2">Looting II</option>
+          <option value="3">Looting III</option>
+        </select>
+      </div>
+      <div class="finder-drops" data-id="drops"></div>
+    </div>
+    <p class="muted" data-id="need"></p>
+    <ol class="finder-kills" data-id="kills" aria-label="Kills entered"></ol>
+    <div class="finder-actions" data-id="edit" hidden>
+      <button type="button" data-id="undo">Undo last kill</button>
+      <button type="button" data-id="reset">Clear all</button>
+    </div>
+    <form class="row" data-id="form" novalidate>
+      <div class="field">
+        <label data-for="limit">Calls to search</label>
+        <input data-id="limit" type="text" inputmode="numeric" autocomplete="off">
+      </div>
+      <button type="submit" class="primary" data-id="find">Find position</button>
+    </form>
+    <p class="error" data-id="error" role="alert" hidden></p>
+    <div class="progress" data-id="progress" hidden>
+      <span>Searching…</span>
+      <progress data-id="bar" max="1" value="0" aria-label="Position search progress"></progress>
+      <button type="button" data-id="cancel">Cancel</button>
+    </div>
+    <p class="result" data-id="result" role="status"></p>
+    <div class="finder-actions">
+      <button type="button" class="primary" data-id="use" hidden>Use this position</button>
+      <button type="button" data-id="stop" hidden>Stop using this position</button>
+    </div>
+    <div class="table-wrap finder-matches" data-id="matches-wrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Calls before first kill</th>
+            <th scope="col" class="num">Calls after last kill</th>
+          </tr>
+        </thead>
+        <tbody data-id="matches"></tbody>
+      </table>
+    </div>
+  </template>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
